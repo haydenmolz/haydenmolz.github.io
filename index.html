@@ -1,0 +1,28 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8"/>
+    <meta name="viewport" content="width=device-width, initial-scale=1"/>
+    <title>Number of Tracks by Cell Line</title>
+    <link rel="stylesheet" href="style.css"/>
+    <script src="https://d3js.org/d3.v7.min.js"></script>
+  </head>
+  <body>
+    <div class="dashboard">
+      <div class="chart-container" id="chart1">
+        <h1>Number of Tracks by Cell Line</h1>
+        <p>Click a cell line to select it. Hover over a bar to see its exact track count.</p>
+        <button id="reset" type="button">Reset Selection</button>
+        <svg id="barchart" role="group" aria-label="Interactive track counts by cell line"></svg>
+        <p id="status" role="status"></p>
+      </div>
+      <div class="chart-container" id="chart2">
+        <!-- Second chart goes here -->
+      </div>
+      <div class="chart-container" id="chart3">
+        <!-- Third chart goes here -->
+      </div>
+    </div>
+    <script src="script.js"></script>
+  </body>
+</html>

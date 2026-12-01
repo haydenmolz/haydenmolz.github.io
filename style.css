@@ -1,0 +1,57 @@
+body {
+    margin: 0;
+    padding: 15px;
+}
+
+.dashboard {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 20px;
+    align-items: start;
+}
+
+.chart-container {
+    width: 100%;
+    min-width: 0;
+}
+
+.chart-container h1 {
+    font-size: 22px;
+}
+
+.chart-container p {
+    font-size: 14px;
+}
+
+.chart-container svg {
+    width: 100%;
+    height: auto;
+    display: block;
+}
+
+#chart1 {
+    grid-column: 1;
+    grid-row: 1;
+}
+
+#chart2 {
+    grid-column: 2;
+    grid-row: 1;
+}
+
+#chart3 {
+    grid-column: 1 / 3;
+    grid-row: 2;
+}
+
+/* Stack charts on smaller screens to preserve readability. */
+@media (max-width: 700px) {
+    .dashboard {
+        grid-template-columns: minmax(0, 1fr);
+    }
+
+    #chart1, #chart2, #chart3 {
+        grid-column: 1;
+        grid-row: auto;
+    }
+}
