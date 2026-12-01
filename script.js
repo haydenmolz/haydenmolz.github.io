@@ -27,7 +27,7 @@ d3.csv("summary.csv").then(function(rawData){
             top: 48,
             right: 65,
             bottom: 55,
-            left: 120
+            left: 90
         }
     })
 
