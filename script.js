@@ -195,3 +195,212 @@ d3.csv("summary.csv").then(function(rawData){
     d3.select("#status").text("Could not load summary.csv.")
     console.error(error)
 })
+
+
+var csvFiles = [
+    {cellLine: "HEK293T", filename: "GT_FLD_2.csv"},
+    {cellLine: "HEK293T", filename: "GT_FLD_5.csv"},
+    {cellLine: "HEK293T", filename: "GT_FLD_8.csv"},
+    {cellLine: "HEK293T", filename: "GT_FLD_14.csv"},
+    {cellLine: "HEK293T", filename: "GT_FLD_23.csv"},
+    {cellLine: "HEK293T", filename: "GT_FLD_29.csv"},
+    {cellLine: "MCF10A", filename: "GT_FLD_102.csv"},
+    {cellLine: "MCF10A", filename: "GT_FLD_103.csv"},
+    {cellLine: "MCF10A", filename: "GT_FLD_104.csv"},
+    {cellLine: "MCF10A", filename: "GT_FLD_108.csv"},
+    {cellLine: "MCF10A", filename: "GT_FLD_106.csv"},
+    {cellLine: "MCF10A", filename: "GT_FLD_107.csv"},
+    {cellLine: "MCF10A", filename: "GT_FLD_110.csv"},
+    {cellLine: "MCF10A", filename: "GT_FLD_111.csv"},
+    {cellLine: "MCF10A", filename: "GT_FLD_113.csv"},
+    {cellLine: "MDA-MB-231", filename: "GT_FLD_1.csv"},
+    {cellLine: "MDA-MB-231", filename: "GT_FLD_2.csv"},
+    {cellLine: "MDA-MB-231", filename: "GT_FLD_3.csv"},
+    {cellLine: "MDA-MB-231", filename: "GT_FLD_4.csv"},
+    {cellLine: "MDA-MB-231", filename: "GT_FLD_5.csv"},
+    {cellLine: "MDA-MB-231", filename: "GT_FLD_6.csv"},
+    {cellLine: "U87", filename: "GT_FLD_1.csv"},
+    {cellLine: "U87", filename: "GT_FLD_2.csv"},
+    {cellLine: "U87", filename: "GT_FLD_3.csv"},
+    {cellLine: "U87", filename: "GT_FLD_4.csv"}
+]
+
+var displacementDimensions = {
+    width: 760,
+    height: 340,
+    margin: {
+        top: 30,
+        right: 40,
+        bottom: 55,
+        left: 90
+    }
+};
+
+var displacementWidth = displacementDimensions.width -
+    displacementDimensions.margin.left -
+    displacementDimensions.margin.right;
+
+var displacementHeight = displacementDimensions.height -
+    displacementDimensions.margin.top -
+    displacementDimensions.margin.bottom;
+
+var displacementSvg = d3.select("#displacement-chart")
+    .attr(
+        "viewBox",
+        `0 0 ${displacementDimensions.width} ${displacementDimensions.height}`
+    );
+
+var displacementBounds = displacementSvg.append("g")
+    .attr(
+        "transform",
+        `translate(${displacementDimensions.margin.left}, ` +
+        `${displacementDimensions.margin.top})`
+    );
+
+// Load all CSV files and attach the cell line to each row.
+Promise.all(csvFiles.map(function(file) {
+    return d3.csv(file.cellLine + "/" + file.filename).then(function(rows) {
+        return rows.map(function(row) {
+            return {
+                cellLine: file.cellLine,
+                frame: row.frame_t,
+                displacement: row.DISPLACEMENT
+            };
+        });
+    });
+})).then(function(fileData) {
+
+    var rows = fileData.flat().filter(function(row) {
+        return row.frame != null &&
+            row.frame.trim() !== "" &&
+            row.displacement != null &&
+            row.displacement.trim() !== "" &&
+            Number.isFinite(Number(row.frame)) &&
+            Number.isFinite(Number(row.displacement));
+    });
+
+    // Average all rows for each combination of cell line and frame.
+    var grouped = d3.rollups(
+        rows,
+        function(group) {
+            return d3.mean(group, function(row) {
+                return Number(row.displacement);
+            });
+        },
+        function(row) {
+            return row.cellLine;
+        },
+        function(row) {
+            return Number(row.frame);
+        }
+    );
+
+    var series = grouped.map(function(cellGroup) {
+        return {
+            cellLine: cellGroup[0],
+            values: cellGroup[1].map(function(frameGroup) {
+                return {
+                    frame: frameGroup[0],
+                    averageDisplacement: frameGroup[1]
+                };
+            }).sort(function(a, b) {
+                return a.frame - b.frame;
+            })
+        };
+    });
+
+    if (series.length === 0) {
+        d3.select("#displacement-status")
+            .text("No valid displacement data was found.");
+        return;
+    }
+
+    var allPoints = series.flatMap(function(group) {
+        return group.values;
+    });
+
+    var xScale = d3.scaleLinear()
+        .domain(d3.extent(allPoints, function(d) {
+            return d.frame;
+        }))
+        .range([0, displacementWidth]);
+
+    var yScale = d3.scaleLinear()
+        .domain([0, d3.max(allPoints, function(d) {
+            return d.averageDisplacement;
+        }) || 1])
+        .nice()
+        .range([displacementHeight, 0]);
+
+    displacementBounds.append("g")
+        .attr("transform", `translate(0, ${displacementHeight})`)
+        .call(d3.axisBottom(xScale).ticks(6));
+
+    displacementBounds.append("g")
+        .call(d3.axisLeft(yScale).ticks(6));
+
+    displacementBounds.append("text")
+        .attr("x", displacementWidth / 2)
+        .attr("y", displacementHeight + 42)
+        .attr("text-anchor", "middle")
+        .attr("font-size", 13)
+        .text("Frame");
+
+    displacementBounds.append("text")
+        .attr("transform", "rotate(-90)")
+        .attr("x", -displacementHeight / 2)
+        .attr("y", -60)
+        .attr("text-anchor", "middle")
+        .attr("font-size", 13)
+        .text("Average Displacement");
+
+    var line = d3.line()
+        .x(function(d) {
+            return xScale(d.frame);
+        })
+        .y(function(d) {
+            return yScale(d.averageDisplacement);
+        });
+
+    var lines = displacementBounds.selectAll(".displacement-line")
+        .data(series)
+        .enter()
+        .append("path")
+        .attr("class", "displacement-line")
+        .attr("fill", "none")
+        .attr("stroke", function(d) {
+            return cellColors[d.cellLine] || "#888";
+        })
+        .attr("stroke-width", 2)
+        .attr("d", function(d) {
+            return line(d.values);
+        });
+
+    // Use the selection already maintained by your first graph.
+    function updateDisplacementSelection(selectedCellLine) {
+        lines.attr("display", function(d) {
+            return selectedCellLine === null ||
+                d.cellLine === selectedCellLine
+                ? null
+                : "none";
+        });
+    }
+
+    // Apply any selection made while the CSV files were loading.
+    updateDisplacementSelection(cellSelected);
+
+    document.addEventListener("cellLineChanged", function(event) {
+        updateDisplacementSelection(event.detail);
+    });
+
+    
+
+}).catch(function(error) {
+    d3.select("#displacement-status")
+        .text("Could not load one or more displacement CSV files. Check the file paths.");
+    console.error(error);
+});
+
+
+
+
