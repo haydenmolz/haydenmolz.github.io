@@ -50,14 +50,6 @@ d3.csv("summary.csv").then(function(rawData){
     var bounds = svg.append("g")
         .style("transform", `translate(${dimensions.margin.left}px, ${dimensions.margin.top}px)`)
 
-    var text = svg.append("text")
-        .attr("id", "topbartext")
-        .attr("x", dimensions.margin.left)
-        .attr("y", 25)
-        .attr("font-family", "sans-serif")
-        .attr("font-size", 14)
-        .text("Selected: All cell lines")
-
     // Grid lines
     bounds.append("g")
         .attr("transform", `translate(0, ${dimensions.boundedHeight})`)
