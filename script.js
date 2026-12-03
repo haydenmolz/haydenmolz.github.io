@@ -113,6 +113,47 @@ d3.csv("summary.csv").then(function(rawData){
         .attr("text-anchor", "middle")
         .attr("font-size", 13)
         .text("Number of Tracks")
+    
+    // Sorting widget
+    d3.select("#sortOrder").on("change", function(){
+
+    var sortOrder = this.value
+
+    if(sortOrder === "ascending"){
+        data.sort(function(a,b){
+            return a.tracks - b.tracks;
+        })
+    } else {
+        data.sort(function(a,b){
+            return b.tracks - a.tracks;
+        })
+    }
+
+    // Update y-scale
+    yScale.domain(data.map(function(d){
+        return d.cellLine;
+    }))
+
+    // Update bars
+    bars.transition("sort")
+        .duration(600)
+        .attr("y", function(d){
+            return yScale(d.cellLine);
+        })
+
+    // Update value labels
+    labels.transition("sort")
+        .duration(600)
+        .attr("y", function(d){
+            return yScale(d.cellLine) 
+                + yScale.bandwidth()/2;
+        })
+
+    // Update y-axis
+    yAxisGroup.transition("sort")
+        .duration(600)
+        .call(yAxis)
+    })
 
     // Mouse interactions
     bars.on("mouseover focus", function(event,d){
