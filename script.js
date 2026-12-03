@@ -434,7 +434,6 @@ Promise.all(csvFiles.map(function(file) {
     console.error(error);
 });
 
-
 var futureDimensions = {
     width: 760,
     height: 340,
@@ -451,37 +450,158 @@ var futureWidth = futureDimensions.width -
     futureDimensions.margin.right;
 
 var futureHeight = futureDimensions.height -
-   futureDimensions.margin.top -
+    futureDimensions.margin.top -
     futureDimensions.margin.bottom;
 
 var futureSvg = d3.select("#future-chart")
-    .attr(
-        "viewBox",
-        `0 0 ${futureDimensions.width} ${futureDimensions.height}`
-    );
+    .attr("viewBox",
+        `0 0 ${futureDimensions.width} ${futureDimensions.height}`);
 
 var futureBounds = futureSvg.append("g")
-    .attr(
-        "transform",
-        `translate(${futureDimensions.margin.left}, ` +
-        `${futureDimensions.margin.top})`
-    );
+    .attr("transform",
+        `translate(${futureDimensions.margin.left}, ${futureDimensions.margin.top})`);
 
+// Only load HEK293T files.
+var hekFiles = csvFiles.filter(function(file) {
+    return file.cellLine === "HEK293T";
+});
 
-Promise.all(csvFiles.map(function(file) {
-    return d3.csv(file.cellLine + "/" + file.filename).then(function(rows) {
-        return rows.map(function(row) {
-            return {
-                cellLine: file.cellLine,
-                frame: row.frame_t,
-                displacement: row.DISPLACEMENT
-            };
-        });
-    });
+Promise.all(hekFiles.map(function(file) {
+    return d3.csv(file.cellLine + "/" + file.filename);
 })).then(function(fileData) {
-    console.log("hi");
+
+    // Combine all CSV rows.
+    var rows = fileData.flat().filter(function(row) {
+        return row.frame_t != null &&
+            row.frame_t.trim() !== "" &&
+            Number.isFinite(Number(row.frame_t)) &&
+            row.HAS_FUTURE != null &&
+            row.HAS_FUTURE.trim().toLowerCase() === "true";
+    });
+
+    // Count TRUE values for each frame.
+    var data = d3.rollups(
+        rows,
+        function(group) {
+            return group.length;
+        },
+        function(row) {
+            return Number(row.frame_t);
+        }
+    ).map(function(d) {
+        return {
+            frame: d[0],
+            futureCount: d[1]
+        };
+    }).sort(function(a, b) {
+        return a.frame - b.frame;
+    });
+
+    console.log("Future counts per frame:", data);
+
+    if (data.length === 0) {
+        d3.select("#future-status")
+            .text("No TRUE values were found.");
+        return;
+    }
+
+    // Scales.
+    var xScale = d3.scaleBand()
+        .domain(data.map(function(d) {
+            return d.frame;
+        }))
+        .range([0, futureWidth])
+        .padding(0.2);
+
+    var yScale = d3.scaleLinear()
+        .domain([0, d3.max(data, function(d) {
+            return d.futureCount;
+        })])
+        .nice()
+        .range([futureHeight, 0]);
+
+    // Grid lines.
+    futureBounds.append("g")
+        .call(d3.axisLeft(yScale)
+            .ticks(6)
+            .tickSize(-futureWidth)
+            .tickFormat(""))
+        .call(function(g) {
+            g.select(".domain").remove();
+        })
+        .call(function(g) {
+            g.selectAll("line")
+                .attr("stroke", "#e2e5e8");
+        });
+
+    // Bars.
+    futureBounds.selectAll(".future-bar")
+        .data(data)
+        .enter()
+        .append("rect")
+        .attr("class", "future-bar")
+        .attr("x", function(d) {
+            return xScale(d.frame);
+        })
+        .attr("y", function(d) {
+            return yScale(d.futureCount);
+        })
+        .attr("width", xScale.bandwidth())
+        .attr("height", function(d) {
+            return futureHeight - yScale(d.futureCount);
+        })
+        .attr("fill", cellColors["HEK293T"]);
+
+    // Value labels.
+    // futureBounds.selectAll(".future-label")
+    //     .data(data)
+    //     .enter()
+    //     .append("text")
+    //     .attr("class", "future-label")
+    //     .attr("x", function(d) {
+    //         return xScale(d.frame) + xScale.bandwidth() / 2;
+    //     })
+    //     .attr("y", function(d) {
+    //         return yScale(d.futureCount) - 5;
+    //     })
+    //     .attr("text-anchor", "middle")
+    //     .attr("font-size", 10)
+    //     .text(function(d) {
+    //         return d.futureCount;
+    //     });
+
+    // X-axis.
+    futureBounds.append("g")
+        .attr("transform", `translate(0, ${futureHeight})`)
+        .call(d3.axisBottom(xScale).tickValues(
+            xScale.domain().filter(function(d, i) {
+                return i % Math.ceil(data.length / 12) === 0;
+            })
+        ));
+
+    // Y-axis.
+    futureBounds.append("g")
+        .call(d3.axisLeft(yScale).ticks(6));
+
+    // X-axis label.
+    futureBounds.append("text")
+        .attr("x", futureWidth / 2)
+        .attr("y", futureHeight + 42)
+        .attr("text-anchor", "middle")
+        .attr("font-size", 13)
+        .text("Frame");
+
+    // Y-axis label.
+    futureBounds.append("text")
+        .attr("transform", "rotate(-90)")
+        .attr("x", -futureHeight / 2)
+        .attr("y", -60)
+        .attr("text-anchor", "middle")
+        .attr("font-size", 13)
+        .text("Number of TRUE Values");
+
 }).catch(function(error) {
     d3.select("#future-status")
-        .text("Could not load one or more displacement CSV files. Check the file paths.");
+        .text("Could not load HEK293T CSV files.");
     console.error(error);
 });
