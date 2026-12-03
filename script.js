@@ -435,5 +435,53 @@ Promise.all(csvFiles.map(function(file) {
 });
 
 
+var futureDimensions = {
+    width: 760,
+    height: 340,
+    margin: {
+        top: 30,
+        right: 40,
+        bottom: 55,
+        left: 90
+    }
+};
+
+var futureWidth = futureDimensions.width -
+    futureDimensions.margin.left -
+    futureDimensions.margin.right;
+
+var futureHeight = futureDimensions.height -
+   futureDimensions.margin.top -
+    futureDimensions.margin.bottom;
+
+var futureSvg = d3.select("#future-chart")
+    .attr(
+        "viewBox",
+        `0 0 ${futureDimensions.width} ${futureDimensions.height}`
+    );
+
+var futureBounds = futureSvg.append("g")
+    .attr(
+        "transform",
+        `translate(${futureDimensions.margin.left}, ` +
+        `${futureDimensions.margin.top})`
+    );
 
 
+Promise.all(csvFiles.map(function(file) {
+    return d3.csv(file.cellLine + "/" + file.filename).then(function(rows) {
+        return rows.map(function(row) {
+            return {
+                cellLine: file.cellLine,
+                frame: row.frame_t,
+                displacement: row.DISPLACEMENT
+            };
+        });
+    });
+})).then(function(fileData) {
+    console.log("hi");
+}).catch(function(error) {
+    d3.select("#future-status")
+        .text("Could not load one or more displacement CSV files. Check the file paths.");
+    console.error(error);
+});
