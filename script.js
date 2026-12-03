@@ -22,7 +22,7 @@ d3.csv("summary.csv").then(function(rawData){
 
     var dimensions = ({
         width: 760,
-        height: 340,
+        height: 320,
         margin: {
             top: 15,
             right: 65,
