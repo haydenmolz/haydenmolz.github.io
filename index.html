@@ -9,18 +9,23 @@
   </head>
   <body>
     <div class="dashboard">
-      <div class="chart-container" id="chart1">
-        <h1>Number of Tracks per Cell Line</h1>
-        <label for="sortOrder">Sort by:</label>
+      
+      
+     <div class="chart-container" id="chart1">
+  <div class="chart-header">
+    <h1>Number of Tracks per Cell Line</h1>
+    <label for="sortOrder">Sort by:</label>
+    <select id="sortOrder">
+      <option value="ascending">Lowest to highest</option>
+      <option value="descending">Highest to lowest</option>
+    </select>
+    <button id="reset" type="button">Reset Selection</button>
+  </div>
 
-<select id="sortOrder">
-    <option value="ascending">Lowest to highest</option>
-    <option value="descending">Highest to lowest</option>
-</select>
-        <button id="reset" type="button">Reset Selection</button>
-        <svg id="barchart" role="group" aria-label="Interactive track counts by cell line"></svg>
-        <p id="status" role="status"></p>
-      </div>
+  <svg id="barchart" role="group" aria-label="Interactive track counts by cell line"></svg>
+  <p id="status" role="status"></p>
+</div> 
+      
       <div class="chart-container" id="chart2">
         <!-- Second chart goes here -->
 
