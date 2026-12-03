@@ -99,13 +99,14 @@ d3.csv("summary.csv").then(function(rawData){
         .attr("transform", `translate(0, ${dimensions.boundedHeight})`)
         .call(xAxis)
         .attr("font-size", 12)
-
+        
     var yAxis = d3.axisLeft(yScale)
-        .tickSizeOuter(0)
+    .tickSizeOuter(0)
 
-    bounds.append("g")
-        .call(yAxis)
-        .attr("font-size", 12)
+var yAxisGroup = bounds.append("g")
+    .call(yAxis)
+    .attr("font-size", 12)
+
 
     bounds.append("text")
         .attr("x", dimensions.boundedWidth/2)
