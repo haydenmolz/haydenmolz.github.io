@@ -461,12 +461,8 @@ var futureBounds = futureSvg.append("g")
     .attr("transform",
         `translate(${futureDimensions.margin.left}, ${futureDimensions.margin.top})`);
 
-// Only load HEK293T files.
-var hekFiles = csvFiles.filter(function(file) {
-    return file.cellLine === "HEK293T";
-});
 
-Promise.all(hekFiles.map(function(file) {
+Promise.all(csvFiles.map(function(file) {
     return d3.csv(file.cellLine + "/" + file.filename);
 })).then(function(fileData) {
 
@@ -552,23 +548,6 @@ Promise.all(hekFiles.map(function(file) {
         })
         .attr("fill", cellColors["HEK293T"]);
 
-    // Value labels.
-    // futureBounds.selectAll(".future-label")
-    //     .data(data)
-    //     .enter()
-    //     .append("text")
-    //     .attr("class", "future-label")
-    //     .attr("x", function(d) {
-    //         return xScale(d.frame) + xScale.bandwidth() / 2;
-    //     })
-    //     .attr("y", function(d) {
-    //         return yScale(d.futureCount) - 5;
-    //     })
-    //     .attr("text-anchor", "middle")
-    //     .attr("font-size", 10)
-    //     .text(function(d) {
-    //         return d.futureCount;
-    //     });
 
     // X-axis.
     futureBounds.append("g")
@@ -598,10 +577,11 @@ Promise.all(hekFiles.map(function(file) {
         .attr("y", -60)
         .attr("text-anchor", "middle")
         .attr("font-size", 13)
-        .text("Number of TRUE Values");
+        .text("Number of Futures");
 
 }).catch(function(error) {
     d3.select("#future-status")
         .text("Could not load HEK293T CSV files.");
     console.error(error);
 });
+
