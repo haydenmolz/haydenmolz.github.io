@@ -565,12 +565,7 @@ Promise.all(csvFiles.map(function(file) {
         if(selectedCellLine === null) {
             display = stackedData;
 
-            xScale.domain([0, d3.max(stackedData, function(d) { 
-                return d3.max(d, function(s) {
-                    return s[0];
-                });
-             }) || 1
-            ]).nice();
+            xScale.domain(data.map(function(d) { return d.frame; }));
             yScale.domain([0, d3.max(stackedData, function(d) {
                 return d3.max(d, function(s) {
                     return s[1];
@@ -588,19 +583,26 @@ Promise.all(csvFiles.map(function(file) {
                     futureCount: cell ? cell.futureCount : 0
 
                 };
+            }).filter(function(d) {
+                return d.futureCount > 0;
             });
 
             display = selectedData;
 
 
-            xScale.domain([0, d3.max(selectedData, function(d) { return d.frame; }) || 1]).nice();
+            xScale.domain(selectedData.map(function(d) { return d.frame; }));
             yScale.domain([0, d3.max(selectedData, function(d) { return d.futureCount; }) || 1]).nice();
         }
 
 
-        futureYAxis.transition()   
+        futureXAxis.transition()   
                     .duration(300)
-                    .call(d3.axisBottom(xScale).ticks(6));
+                    .call(d3.axisBottom(xScale)
+                    .tickValues(
+                        xScale.domain().filter(function(d, i) {
+                                                return i % Math.ceil(xScale.domain().length / 15) === 0;
+                                            })
+                    ));
 
         futureYAxis.transition()   
                     .duration(300)
@@ -610,6 +612,7 @@ Promise.all(csvFiles.map(function(file) {
             bars.selectAll("rect")
                 .transition()
                 .duration(300)
+                .attr("x", function(d) { return xScale(d.data.frame); })
                 .attr("y", function(d) { return yScale(d[1]); })
                 .attr("height", function(d) { return yScale(d[0]) - yScale(d[1]); });
 
@@ -621,6 +624,7 @@ Promise.all(csvFiles.map(function(file) {
             bars.selectAll("rect")
                 .transition()
                 .duration(300)
+                .attr("x", function(d) { return xScale(d.data.frame); })
                 .attr("y", function(d) {
                     var count = d.data.values.find(function(v) { return v.cellLine === selectedCellLine; });
 
@@ -644,7 +648,7 @@ Promise.all(csvFiles.map(function(file) {
                                     .call(d3.axisBottom(xScale)
                                         .tickValues(
                                             xScale.domain().filter(function(d, i) {
-                                                return i % Math.ceil(data.length / 20) === 0;
+                                                return i % Math.ceil(data.length / 15) === 0;
                                             })
                                         )
                                     )
