@@ -334,7 +334,7 @@ Promise.all(csvFiles.map(function(file) {
             cellLine: cellGroup[0],
             values: cellGroup[1].map(function(frameGroup) {
                 return {
-                    frame: frameGroup[0],
+                    frame: Number(frameGroup[0]),
                     averageDisplacement: frameGroup[1]
                 };
             }).sort(function(a, b) {
@@ -464,16 +464,24 @@ var futureBounds = futureSvg.append("g")
 
 
 Promise.all(csvFiles.map(function(file) {
-    return d3.csv(file.cellLine + "/" + file.filename);
+    return d3.csv(file.cellLine + "/" + file.filename).then(function(rows) {
+        return rows.map(function(row) {
+            return {
+                frame: row.frame_t,
+                future: row.HAS_FUTURE,
+                cellLine: file.cellLine,
+            };
+        });
+    });
 })).then(function(fileData) {
 
     // Combine all CSV rows.
     var rows = fileData.flat().filter(function(row) {
-        return row.frame_t != null &&
-            row.frame_t.trim() !== "" &&
-            Number.isFinite(Number(row.frame_t)) &&
-            row.HAS_FUTURE != null &&
-            row.HAS_FUTURE.trim().toLowerCase() === "true";
+        return row.frame != null &&
+            row.frame.trim() !== "" &&
+            Number.isFinite(Number(row.frame)) &&
+            row.future != null &&
+            row.future.trim().toLowerCase() === "true";
     });
 
     // Count TRUE values for each frame.
@@ -483,12 +491,20 @@ Promise.all(csvFiles.map(function(file) {
             return group.length;
         },
         function(row) {
-            return Number(row.frame_t);
+            return row.frame;
+        },
+        function(row) {
+            return row.cellLine;
         }
-    ).map(function(d) {
+    ).map(function(frameGroup) {
         return {
-            frame: d[0],
-            futureCount: d[1]
+            frame: frameGroup[0],
+            values: frameGroup[1].map(function(cellGroup) {
+                return {
+                    cellLine: cellGroup[0],
+                    futureCount: cellGroup[1]
+                };
+            })
         };
     }).sort(function(a, b) {
         return a.frame - b.frame;
@@ -502,6 +518,18 @@ Promise.all(csvFiles.map(function(file) {
         return;
     }
 
+    var cellLines = Object.keys(cellColors);
+
+    var stack = d3.stack()
+                .keys(cellLines)
+                .value(function(d, key) {
+                    var cell = d.values.find(function(f) {
+                        return f.cellLine === key;
+                    });
+                    return cell ? cell.futureCount : 0;
+                });
+
+    var stackedData = stack(data);
     // Scales.
     var xScale = d3.scaleBand()
         .domain(data.map(function(d) {
@@ -511,78 +539,121 @@ Promise.all(csvFiles.map(function(file) {
         .padding(0.2);
 
     var yScale = d3.scaleLinear()
-        .domain([0, d3.max(data, function(d) {
-            return d.futureCount;
-        })])
-        .nice()
+        .domain([0, 1])
         .range([futureHeight, 0]);
 
-    // Grid lines.
-    futureBounds.append("g")
-        .call(d3.axisLeft(yScale)
-            .ticks(6)
-            .tickSize(-futureWidth)
-            .tickFormat(""))
-        .call(function(g) {
-            g.select(".domain").remove();
-        })
-        .call(function(g) {
-            g.selectAll("line")
-                .attr("stroke", "#e2e5e8");
-        });
+    var bars = futureBounds.selectAll(".future-layer")
+                .data(stackedData)
+                .enter()
+                .append("g")
+                .attr("class", "future-layer")
+                .attr("fill", function(d) { return cellColors[d.key]; })
 
-    // Bars.
-    futureBounds.selectAll(".future-bar")
-        .data(data)
+    bars.selectAll("rect")
+        .data(function(d) { return d; })
         .enter()
         .append("rect")
         .attr("class", "future-bar")
-        .attr("x", function(d) {
-            return xScale(d.frame);
-        })
-        .attr("y", function(d) {
-            return yScale(d.futureCount);
-        })
+        .attr("x", function(d) { return xScale(d.data.frame); })
         .attr("width", xScale.bandwidth())
-        .attr("height", function(d) {
-            return futureHeight - yScale(d.futureCount);
-        })
-        .attr("fill", cellColors["HEK293T"]);
+        .attr("y", function(d) { return yScale(d[1]); })
+        .attr("height", function(d) { return yScale(d[0]) - yScale(d[1]); });
+
+    function updateFuture(selectedCellLine) {
+        var display;
+
+        if(selectedCellLine === null) {
+            display = stackedData;
+
+            yScale.domain([0, d3.max(stackedData, function(d) {
+                return d3.max(d, function(s) {
+                    return s[1];
+                });
+            }) || 1
+            ]).nice();
+        } else {
+            var selectedData = data.map(function(f) {
+                var cell = f.values.find(function(s) {
+                    return s.cellLine === selectedCellLine;
+                });
+
+                return {
+                    frame: f.frame,
+                    futureCount: cell ? cell.futureCount : 0
+
+                };
+            });
+
+            display = selectedData;
+
+            yScale.domain([0, d3.max(selectedData, function(d) { return d.futureCount; }) || 1]).nice();
+        }
+
+        futureYAxis.transition()   
+                    .duration(300)
+                    .call(d3.axisLeft(yScale).ticks(6));
+
+        if(selectedCellLine === null) {
+            bars.selectAll("rect")
+                .transition()
+                .duration(300)
+                .attr("y", function(d) { return yScale(d[1]); })
+                .attr("height", function(d) { return yScale(d[0]) - yScale(d[1]); });
+
+                bars.attr("display", null);
+        } else {
+            
+            bars.attr("display", function(d) { return d.key === selectedCellLine ? null : "none"; });
+
+            bars.selectAll("rect")
+                .transition()
+                .duration(300)
+                .attr("y", function(d) {
+                    var count = d.data.values.find(function(v) { return v.cellLine === selectedCellLine; });
+
+                    var value = count ? count.futureCount : 0;
+
+                    return yScale(value);
+                    })
+                    .attr("height", function(d) {
+                        var count = d.data.values.find(function(v) { return v.cellLine === selectedCellLine; });
+
+                        var value = count ? count.futureCount : 0;
+
+                        return futureHeight - yScale(value);
+                    });
+        }
+    }
 
 
-    // X-axis.
-    futureBounds.append("g")
-        .attr("transform", `translate(0, ${futureHeight})`)
-        .call(d3.axisBottom(xScale).tickValues(
-            xScale.domain().filter(function(d, i) {
-                return i % Math.ceil(data.length / 12) === 0;
-            })
-        ));
-
-    // Y-axis.
-    futureBounds.append("g")
-        .call(d3.axisLeft(yScale).ticks(6));
-
-    // X-axis label.
+    var futureXAxis = futureBounds.append("g")
+                                    .attr("transform", `translate(0, ${futureHeight})`)
+                                    .call(d3.axisBottom(xScale)
+                                        .tickValues(
+                                            xScale.domain().filter(function(d, i) {
+                                                return i % Math.ceil(data.length / 20) === 0;
+                                            })
+                                        )
+                                    )
+                                    .attr("font-size", 11);
+    
     futureBounds.append("text")
-        .attr("x", futureWidth / 2)
-        .attr("y", futureHeight + 42)
-        .attr("text-anchor", "middle")
-        .attr("font-size", 13)
-        .text("Frame");
+                .attr("x", futureWidth / 2)
+                .attr("y", futureHeight + 42)
+                .attr("text-anchor", "middle")
+                .attr("font-size", 13)
+                .text("Frame Number");                                
 
-    // Y-axis label.
-    futureBounds.append("text")
-        .attr("transform", "rotate(-90)")
-        .attr("x", -futureHeight / 2)
-        .attr("y", -60)
-        .attr("text-anchor", "middle")
-        .attr("font-size", 13)
-        .text("Number of Futures");
+    var futureYAxis = futureBounds.append("g")
+                                .call(d3.axisLeft(yScale).ticks(6));
+
+    document.addEventListener("cellLineChanged", function(event) { updateFuture(event.detail); });
+
+    updateFuture(null);
 
 }).catch(function(error) {
     d3.select("#future-status")
-        .text("Could not load HEK293T CSV files.");
+        .text("Could not load CSV files.");
     console.error(error);
 });
 
