@@ -565,6 +565,12 @@ Promise.all(csvFiles.map(function(file) {
         if(selectedCellLine === null) {
             display = stackedData;
 
+            xScale.domain([0, d3.max(stackedData, function(d) { 
+                return d3.max(d, function(s) {
+                    return s[0];
+                });
+             }) || 1
+            ]).nice();
             yScale.domain([0, d3.max(stackedData, function(d) {
                 return d3.max(d, function(s) {
                     return s[1];
@@ -586,8 +592,15 @@ Promise.all(csvFiles.map(function(file) {
 
             display = selectedData;
 
+
+            xScale.domain([0, d3.max(selectedData, function(d) { return d.frame; }) || 1]).nice();
             yScale.domain([0, d3.max(selectedData, function(d) { return d.futureCount; }) || 1]).nice();
         }
+
+
+        futureYAxis.transition()   
+                    .duration(300)
+                    .call(d3.axisBottom(xScale).ticks(6));
 
         futureYAxis.transition()   
                     .duration(300)
