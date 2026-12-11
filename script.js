@@ -24,7 +24,7 @@ d3.csv("summary.csv").then(function(rawData){
         width: 1150,
         height: 340,
         margin: {
-            top: 15,
+            top: 30,
             right: 65,
             bottom: 55,
             left: 90
