@@ -37,7 +37,7 @@ body {
     grid-column: 1 / -1;   /* span from the first column line to the last */
 }
 .chart-header {
-    margin-left: 80px;
+    margin-left: 120px;
     margin-right: 80px;
     display: flex;
     align-items: center;   /* lines the title up with the controls vertically */
@@ -53,9 +53,3 @@ body {
     margin-left: auto;     /* pushes "Sort by:", the dropdown and the button to the right */
 }
 
-/* Center the third graph below the first two. */
-#chart3 {
-    grid-column: 1 / 3;
-    width: 50%;
-    justify-self: center;
-}
