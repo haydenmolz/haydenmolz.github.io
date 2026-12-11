@@ -475,7 +475,6 @@ Promise.all(csvFiles.map(function(file) {
     });
 })).then(function(fileData) {
 
-    // Combine all CSV rows.
     var rows = fileData.flat().filter(function(row) {
         return row.frame != null &&
             row.frame.trim() !== "" &&
@@ -484,7 +483,6 @@ Promise.all(csvFiles.map(function(file) {
             row.future.trim().toLowerCase() === "true";
     });
 
-    // Count TRUE values for each frame.
     var data = d3.rollups(
         rows,
         function(group) {
@@ -512,6 +510,8 @@ Promise.all(csvFiles.map(function(file) {
 
     console.log("Future counts per frame:", data);
 
+    var activeCellLine = null;
+
     if (data.length === 0) {
         d3.select("#future-status")
             .text("No TRUE values were found.");
@@ -530,7 +530,7 @@ Promise.all(csvFiles.map(function(file) {
                 });
 
     var stackedData = stack(data);
-    // Scales.
+  
     var xScale = d3.scaleBand()
         .domain(data.map(function(d) {
             return d.frame;
@@ -559,8 +559,62 @@ Promise.all(csvFiles.map(function(file) {
         .attr("y", function(d) { return yScale(d[1]); })
         .attr("height", function(d) { return yScale(d[0]) - yScale(d[1]); });
 
+    var futureTotalText = futureBounds.append("text")
+                                        .attr("x", 0)
+                                        .attr("y", -10)
+                                        .attr("font-size", 14)
+                                        .attr("font-weight", "bold")
+                                        .text("Drag across bars to calculate total");
+
+    var brush = d3.brushX()
+                .extent([[0, 0], [futureWidth, futureHeight]])
+                .on("end", function(event) {
+
+                    if (!event.selection) {
+                        futureTotalText.text("Drag across bars to calculate total");
+                        return;
+                    }
+
+                    var x0 = event.selection[0];
+                    var x1 = event.selection[1];
+
+                    var selectedFrames = data.filter(function(d) {
+                        var x = xScale(d.frame);
+
+                        if (x === undefined) { return false; }
+
+                        return x + xScale.bandwidth() >= x0 && x <= x1;
+                    });
+
+                    var total = selectedFrames.reduce(function(sum, d) {
+                        
+                        if(activeCellLine === null) {
+                            return sum + d.values.reduce(function(cellSum, cell) {
+                                return cellSum + cell.futureCount;
+                            }, 0);
+                        } else {
+
+                            var cell = d.values.find(function(f) {
+                                return f.cellLine === activeCellLine;
+                            });
+
+                            return sum + (cell ? cell.futureCount : 0);
+                        }
+                    }, 0);
+
+                    futureTotalText.text("Selected Future Count: " + total);
+                });
+
+    var brushGroup = futureBounds.append("g")
+                                .attr("class", "brush")
+                                .call(brush);
+
+
+
     function updateFuture(selectedCellLine) {
         var display;
+
+        activeCellLine = selectedCellLine;
 
         if(selectedCellLine === null) {
             display = stackedData;
@@ -608,6 +662,7 @@ Promise.all(csvFiles.map(function(file) {
                     .duration(300)
                     .call(d3.axisLeft(yScale).ticks(6));
 
+
         if(selectedCellLine === null) {
             bars.selectAll("rect")
                 .transition()
@@ -640,6 +695,9 @@ Promise.all(csvFiles.map(function(file) {
                         return futureHeight - yScale(value);
                     });
         }
+
+        brushGroup.call(brush.move, null);
+
     }
 
 
@@ -673,4 +731,3 @@ Promise.all(csvFiles.map(function(file) {
         .text("Could not load CSV files.");
     console.error(error);
 });
-
