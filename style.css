@@ -4,8 +4,9 @@ body {
 }
 
 .dashboard {
+    container-type: inline-size;   /* lets the charts size themselves from the dashboard's width */
     display: grid;
-    grid-template-columns: 1fr 1fr;
+    grid-template-columns: repeat(4, 1fr);
     gap: 12px;
     align-items: start;
 }
@@ -29,16 +30,19 @@ body {
 
 .chart-container svg {
     width: 100%;
-    height: auto;
+    /* Every chart gets the same height: one grid column's width
+       (dashboard width minus the three 12px gaps, divided by 4),
+       times the new chart's 340/380 shape. Each drawing scales to fit
+       that height and keeps its left edge in place. */
+    height: calc((100cqw - 36px) / 4 * 340 / 380);
     display: block;
 }
 
-#chart1 {
-    grid-column: 1 / -1;   /* span from the first column line to the last */
-}
+/* The header lines up with the bar chart's plot area at any screen width:
+   the chart's left/right margins (90 and 65) divided by its width (1150). */
 .chart-header {
-    margin-left: 120px;
-    margin-right: 80px;
+    margin-left: calc(90 / 1150 * 100%);
+    margin-right: calc(65 / 1150 * 100%);
     display: flex;
     align-items: center;   /* lines the title up with the controls vertically */
     gap: 8px;              /* space between the dropdown and the button */
@@ -53,3 +57,18 @@ body {
     margin-left: auto;     /* pushes "Sort by:", the dropdown and the button to the right */
 }
 
+
+/* Top row: bar chart 3/4, new chart 1/4. Bottom row: half and half. */
+#chart1 { grid-column: span 3; }
+#chart4 { grid-column: span 1; }
+#chart2, #chart3 { grid-column: span 2; }
+
+/* The new chart uses the same header row as the bar chart,
+   so both titles and both charts start at the same height. */
+.chart-header {
+    min-height: 28px;
+}
+#chart4 .chart-header {
+    margin-left: 0;
+    margin-right: 0;
+}

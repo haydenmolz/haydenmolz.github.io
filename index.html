@@ -23,15 +23,31 @@
     <button id="reset" type="button">Reset</button>
     </div>
 
-  <svg id="barchart" role="group" aria-label="Interactive track counts by cell line"></svg>
+  <svg id="barchart" preserveAspectRatio="xMinYMid meet" role="group" aria-label="Interactive track counts by cell line"></svg>
   <p id="status" role="status"></p>
 </div> 
+
+      <div class="chart-container" id="chart4">
+        <!-- New chart goes here (right of the bar chart) -->
+         <div class="chart-header">
+           <h1>New Chart</h1>
+         </div>
+         <svg
+            id="chart4-svg"
+            viewBox="0 0 380 340"
+            preserveAspectRatio="xMinYMid meet"
+            role="img"
+            aria-label="">
+         </svg>
+         <p id="chart4-status" role="status"></p>
+      </div>
       
       <div class="chart-container" id="chart2">
         <!-- Second chart goes here -->
          <h1>Count of Futures by Frame</h1>
          <svg 
          id="future-chart"
+         preserveAspectRatio="xMinYMid meet"
          role="img"
          aria-label="Bar chart showing the count of cells that have a future by frame">
         </svg>
@@ -44,6 +60,7 @@
          <h1>Average Displacement by Frame</h1>
          <svg
             id="displacement-chart"
+            preserveAspectRatio="xMinYMid meet"
             role="img"
             aria-label="Line graph showing average displacement by frame">
          </svg>

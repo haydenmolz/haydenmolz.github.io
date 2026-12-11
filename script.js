@@ -21,8 +21,8 @@ d3.csv("summary.csv").then(function(rawData){
     data.sort(function(a,b){ return a.tracks - b.tracks; })
 
     var dimensions = ({
-        width: 1540,
-        height: 320,
+        width: 1150,
+        height: 340,
         margin: {
             top: 15,
             right: 65,
