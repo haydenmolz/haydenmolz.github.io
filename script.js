@@ -1,243 +1,19 @@
-var cellSelected = null
-
-var cellColors = {
+const cellColors = {
     "HEK293T": "#4477AA",
     "MCF10A": "#EE7733",
     "MDA-MB-231": "#228833",
     "U87": "#AA3377"
-}
-
-d3.csv("summary.csv").then(function(rawData){
-
-    var data = d3.rollups(rawData,
-        function(d){
-            return d3.sum(d, function(row){ return +row.tracks; })
-        },
-        function(d){ return d.cell_line; }
-    ).map(function(d){
-        return {cellLine: d[0], tracks: d[1]}
-    })
-
-    data.sort(function(a,b){ return a.tracks - b.tracks; })
-
-    var dimensions = ({
-        width: 1150,
-        height: 340,
-        margin: {
-            top: 30,
-            right: 65,
-            bottom: 55,
-            left: 90
-        }
-    })
-
-    var svg = d3.select("#barchart")
-        .attr("viewBox", `0 0 ${dimensions.width} ${dimensions.height}`)
-
-    dimensions.boundedWidth = dimensions.width - dimensions.margin.right - dimensions.margin.left
-    dimensions.boundedHeight = dimensions.height - dimensions.margin.top - dimensions.margin.bottom
-
-    var xScale = d3.scaleLinear()
-        .domain([0, d3.max(data, function(d){ return d.tracks; })])
-        .range([0, dimensions.boundedWidth])
-        .nice()
-
-    var yScale = d3.scaleBand()
-        .domain(data.map(function(d){ return d.cellLine; }))
-        .range([0, dimensions.boundedHeight])
-        .padding(0.45)
-
-    var bounds = svg.append("g")
-        .style("transform", `translate(${dimensions.margin.left}px, ${dimensions.margin.top}px)`)
-
-    // Grid lines
-    bounds.append("g")
-        .attr("transform", `translate(0, ${dimensions.boundedHeight})`)
-        .call(d3.axisBottom(xScale).ticks(6)
-            .tickSize(-dimensions.boundedHeight).tickFormat(""))
-        .call(function(g){ g.select(".domain").remove(); })
-        .call(function(g){ g.selectAll("line").attr("stroke", "#e2e5e8"); })
-
-    var bars = bounds
-        .selectAll(".bar")
-        .data(data)
-        .enter()
-        .append("rect")
-        .attr("class", "bar")
-        .attr("x", 0)
-        .attr("y", function(d){ return yScale(d.cellLine); })
-        .attr("width", function(d){ return xScale(d.tracks); })
-        .attr("height", yScale.bandwidth())
-        .attr("fill", function(d){ return cellColors[d.cellLine] || "#888"; })
-        .style("cursor", "pointer")
-        .attr("tabindex", 0)
-        .attr("role", "button")
-        .attr("aria-pressed", "false")
-        .attr("aria-label", function(d){
-            return d.cellLine + ": " + d.tracks + " tracks";
-        })
-
-    var labels = bounds
-        .selectAll(".value-label")
-        .data(data)
-        .enter()
-        .append("text")
-        .attr("class", "value-label")
-        .attr("x", function(d){ return xScale(d.tracks) + 8; })
-        .attr("y", function(d){ return yScale(d.cellLine) + yScale.bandwidth()/2; })
-        .attr("dominant-baseline", "middle")
-        .attr("font-size", 12)
-        .attr("pointer-events", "none")
-        .text(function(d){ return d3.format(",d")(d.tracks); })
-
-    var xAxis = d3.axisBottom(xScale)
-        .ticks(6)
-        .tickFormat(d3.format(",d"))
-        .tickSizeOuter(0)
-
-    bounds.append("g")
-        .attr("transform", `translate(0, ${dimensions.boundedHeight})`)
-        .call(xAxis)
-        .attr("font-size", 12)
-        
-    var yAxis = d3.axisLeft(yScale)
-    .tickSizeOuter(0)
-
-var yAxisGroup = bounds.append("g")
-    .call(yAxis)
-    .attr("font-size", 12)
+};
 
 
-    bounds.append("text")
-        .attr("x", dimensions.boundedWidth/2)
-        .attr("y", dimensions.boundedHeight + 42)
-        .attr("text-anchor", "middle")
-        .attr("font-size", 13)
-        .text("Number of Tracks")
-    
-    // Sorting widget
-    d3.select("#sortOrder").on("change", function(){
-
-    var sortOrder = this.value
-
-    if(sortOrder === "ascending"){
-        data.sort(function(a,b){
-            return a.tracks - b.tracks;
-        })
-    } else {
-        data.sort(function(a,b){
-            return b.tracks - a.tracks;
-        })
-    }
-
-    // Update y-scale
-    yScale.domain(data.map(function(d){
-        return d.cellLine;
-    }))
-
-    // Update bars
-    bars.transition("sort")
-        .duration(600)
-        .attr("y", function(d){
-            return yScale(d.cellLine);
-        })
-
-    // Update value labels
-    labels.transition("sort")
-        .duration(600)
-        .attr("y", function(d){
-            return yScale(d.cellLine) 
-                + yScale.bandwidth()/2;
-        })
-
-    // Update y-axis
-    yAxisGroup.transition("sort")
-        .duration(600)
-        .call(yAxis)
-    })
-
-    // Mouse interactions
-    bars.on("mouseover focus", function(event,d){
-        d3.select(this)
-            .attr("stroke", "black")
-            .attr("stroke-width", 2)
-
-        text.text(d.cellLine + ": " + d3.format(",d")(d.tracks) + " tracks")
-    })
-
-    bars.on("mouseout blur", function(){
-        d3.select(this).attr("stroke", "none")
-
-        text.text("Selected: " + (cellSelected || "All cell lines"))
-    })
-
-    bars.on("click", function(event,d){
-        selectCellLine(d.cellLine)
-    })
-
-    bars.on("keydown", function(event,d){
-        if(event.key === "Enter" || event.key === " "){
-            event.preventDefault()
-            selectCellLine(d.cellLine)
-        }
-    })
-
-    d3.select("#reset").on("click", function(){
-        cellSelected = null
-        updateSelection()
-    })
-
-    function selectCellLine(cellLine){
-        if(cellSelected === cellLine){
-            cellSelected = null
-        } else {
-            cellSelected = cellLine
-        }
-
-        updateSelection()
-    }
-
-    function updateSelection(){
-
-        bars.attr("aria-pressed", function(d){
-            return d.cellLine === cellSelected;
-        })
-
-        bars.transition()
-            .duration(200)
-            .attr("opacity", function(d){
-                if(cellSelected === null || d.cellLine === cellSelected){
-                    return 1;
-                }
-                return 0.2;
-            })
-
-        labels.attr("opacity", function(d){
-            if(cellSelected === null || d.cellLine === cellSelected){
-                return 1;
-            }
-            return 0.35;
-        })
-
-
-        document.dispatchEvent(new CustomEvent("cellLineChanged", {
-            detail: cellSelected
-        }))
-    }
-
-}).catch(function(error){
-    d3.select("#status").text("Could not load summary.csv.")
-    console.error(error)
-})
-
-
-var csvFiles = [
+const csvFiles = [
     {cellLine: "HEK293T", filename: "GT_FLD_2.csv"},
     {cellLine: "HEK293T", filename: "GT_FLD_5.csv"},
     {cellLine: "HEK293T", filename: "GT_FLD_8.csv"},
     {cellLine: "HEK293T", filename: "GT_FLD_14.csv"},
     {cellLine: "HEK293T", filename: "GT_FLD_23.csv"},
     {cellLine: "HEK293T", filename: "GT_FLD_29.csv"},
+
     {cellLine: "MCF10A", filename: "GT_FLD_102.csv"},
     {cellLine: "MCF10A", filename: "GT_FLD_103.csv"},
     {cellLine: "MCF10A", filename: "GT_FLD_104.csv"},
@@ -247,487 +23,850 @@ var csvFiles = [
     {cellLine: "MCF10A", filename: "GT_FLD_110.csv"},
     {cellLine: "MCF10A", filename: "GT_FLD_111.csv"},
     {cellLine: "MCF10A", filename: "GT_FLD_113.csv"},
+
     {cellLine: "MDA-MB-231", filename: "GT_FLD_1.csv"},
     {cellLine: "MDA-MB-231", filename: "GT_FLD_2.csv"},
     {cellLine: "MDA-MB-231", filename: "GT_FLD_3.csv"},
     {cellLine: "MDA-MB-231", filename: "GT_FLD_4.csv"},
     {cellLine: "MDA-MB-231", filename: "GT_FLD_5.csv"},
     {cellLine: "MDA-MB-231", filename: "GT_FLD_6.csv"},
+
     {cellLine: "U87", filename: "GT_FLD_1.csv"},
     {cellLine: "U87", filename: "GT_FLD_2.csv"},
     {cellLine: "U87", filename: "GT_FLD_3.csv"},
     {cellLine: "U87", filename: "GT_FLD_4.csv"}
-]
+];
 
-var displacementDimensions = {
-    width: 760,
-    height: 340,
-    margin: {
-        top: 30,
-        right: 40,
-        bottom: 55,
-        left: 90
+const cellLines = [
+    ...new Set(csvFiles.map(file => file.cellLine))
+];
+
+const naturalSort = new Intl.Collator(
+    undefined,
+    {numeric: true}
+).compare;
+
+let allRows = [];
+let cellSelected = null;
+let fieldSelected = "";
+let trackSelected = "";
+let dataReady = false;
+
+const fieldSelect = d3.select("#field-filter");
+const trackSelect = d3.select("#track-filter");
+
+
+/* ---------------------------------------
+   Load and prepare the CSV files
+--------------------------------------- */
+
+function numberOrNull(value) {
+    if (value == null || String(value).trim() === "") {
+        return null;
     }
-};
 
-var displacementWidth = displacementDimensions.width -
-    displacementDimensions.margin.left -
-    displacementDimensions.margin.right;
+    const number = Number(value);
 
-var displacementHeight = displacementDimensions.height -
-    displacementDimensions.margin.top -
-    displacementDimensions.margin.bottom;
+    return Number.isFinite(number) ? number : null;
+}
 
-var displacementSvg = d3.select("#displacement-chart")
-    .attr(
-        "viewBox",
-        `0 0 ${displacementDimensions.width} ${displacementDimensions.height}`
+function loadFile(file) {
+    const match = file.filename.match(/^GT_FLD_(\d+)\.csv$/i);
+
+    if (!match) {
+        return Promise.reject(
+            new Error("Unrecognized field filename: " + file.filename)
+        );
+    }
+
+    const path = file.cellLine + "/" + file.filename;
+
+    return d3.csv(path)
+        .catch(error => {
+            throw new Error(
+                "Could not load " + path + ": " + error.message
+            );
+        })
+        .then(rows => {
+            const required = [
+                "frame_t",
+                "track_id",
+                "HAS_FUTURE",
+                "DISPLACEMENT"
+            ];
+
+            const missing = required.filter(
+                name => !rows.columns.includes(name)
+            );
+
+            if (missing.length) {
+                throw new Error(
+                    path + " is missing columns: " + missing.join(", ")
+                );
+            }
+
+            // Git conflict markers appear in the first CSV column.
+            const firstColumn = rows.columns[0];
+
+            const conflict = rows.some(row =>
+                /^(?:<{7}|={7}|>{7})(?:\s|$)/.test(
+                    (row[firstColumn] || "").trim()
+                )
+            );
+
+            if (conflict) {
+                throw new Error(
+                    path + " contains unresolved Git merge-conflict markers."
+                );
+            }
+
+            return rows.map(row => ({
+                cellLine: file.cellLine,
+                field: match[1],
+                track: (row.track_id || "").trim(),
+                frame: numberOrNull(row.frame_t),
+                displacement: numberOrNull(row.DISPLACEMENT),
+                hasFuture:
+                    (row.HAS_FUTURE || "").trim().toLowerCase() === "true"
+            }));
+        });
+}
+
+
+/* ---------------------------------------
+   Filter controls
+--------------------------------------- */
+
+function setOptions(select, values, allLabel, selected) {
+    select.selectAll("option")
+        .data(["", ...values], value => value)
+        .join("option")
+        .attr("value", value => value)
+        .text(value => value === "" ? allLabel : value);
+
+    select.property("value", selected);
+}
+
+function updateFilters() {
+    const cellRows = allRows.filter(row =>
+        cellSelected === null || row.cellLine === cellSelected
     );
 
-var displacementBounds = displacementSvg.append("g")
+    const fields = [
+        ...new Set(cellRows.map(row => row.field))
+    ].sort(naturalSort);
+
+    // If the chosen field does not exist for the newly selected
+    // cell line, return to all fields.
+    if (fieldSelected && !fields.includes(fieldSelected)) {
+        fieldSelected = "";
+        trackSelected = "";
+    }
+
+    const tracks = [
+        ...new Set(
+            cellRows
+                .filter(row =>
+                    !fieldSelected || row.field === fieldSelected
+                )
+                .map(row => row.track)
+                .filter(Boolean)
+        )
+    ].sort(naturalSort);
+
+    if (trackSelected && !tracks.includes(trackSelected)) {
+        trackSelected = "";
+    }
+
+    setOptions(
+        fieldSelect,
+        fields,
+        "All fields",
+        fieldSelected
+    );
+
+    setOptions(
+        trackSelect,
+        tracks,
+        "All tracks",
+        trackSelected
+    );
+}
+
+function matchesFieldAndTrack(row) {
+    return (
+        (!fieldSelected || row.field === fieldSelected) &&
+        (!trackSelected || row.track === trackSelected)
+    );
+}
+
+function chooseCellLine(cellLine) {
+    cellSelected = cellSelected === cellLine ? null : cellLine;
+
+    // Track IDs can repeat in different cell lines.
+    trackSelected = "";
+
+    render();
+}
+
+
+/* ---------------------------------------
+   Chart 1: Track counts by cell line
+--------------------------------------- */
+
+const barWidth = 1150;
+const barHeight = 340;
+
+const barMargin = {
+    top: 15,
+    right: 65,
+    bottom: 55,
+    left: 90
+};
+
+const barInnerWidth =
+    barWidth - barMargin.left - barMargin.right;
+
+const barInnerHeight =
+    barHeight - barMargin.top - barMargin.bottom;
+
+const barBounds = d3.select("#barchart")
+    .attr("viewBox", `0 0 ${barWidth} ${barHeight}`)
+    .append("g")
     .attr(
         "transform",
-        `translate(${displacementDimensions.margin.left}, ` +
-        `${displacementDimensions.margin.top})`
+        `translate(${barMargin.left}, ${barMargin.top})`
     );
 
-// Load all CSV files and attach the cell line to each row.
-Promise.all(csvFiles.map(function(file) {
-    return d3.csv(file.cellLine + "/" + file.filename).then(function(rows) {
-        return rows.map(function(row) {
-            return {
-                cellLine: file.cellLine,
-                frame: row.frame_t,
-                displacement: row.DISPLACEMENT
-            };
-        });
-    });
-})).then(function(fileData) {
+const barX = d3.scaleLinear()
+    .range([0, barInnerWidth]);
 
-    var rows = fileData.flat().filter(function(row) {
-        return row.frame != null &&
-            row.frame.trim() !== "" &&
-            row.displacement != null &&
-            row.displacement.trim() !== "" &&
-            Number.isFinite(Number(row.frame)) &&
-            Number.isFinite(Number(row.displacement));
-    });
+const barY = d3.scaleBand()
+    .range([0, barInnerHeight])
+    .padding(0.45);
 
-    // Average all rows for each combination of cell line and frame.
-    var grouped = d3.rollups(
-        rows,
-        function(group) {
-            return d3.mean(group, function(row) {
-                return Number(row.displacement);
-            });
-        },
-        function(row) {
-            return row.cellLine;
-        },
-        function(row) {
-            return Number(row.frame);
+const barGrid = barBounds.append("g")
+    .attr("transform", `translate(0, ${barInnerHeight})`);
+
+const barXAxis = barBounds.append("g")
+    .attr("transform", `translate(0, ${barInnerHeight})`)
+    .attr("font-size", 12);
+
+const barYAxis = barBounds.append("g")
+    .attr("font-size", 12);
+
+const barMarks = barBounds.append("g");
+const barLabels = barBounds.append("g");
+
+barBounds.append("text")
+    .attr("x", barInnerWidth / 2)
+    .attr("y", barInnerHeight + 42)
+    .attr("text-anchor", "middle")
+    .attr("font-size", 13)
+    .text("Number of Tracks");
+
+function renderBars() {
+    if (!dataReady) return;
+
+    const trackSets = new Map(
+        cellLines.map(cell => [cell, new Set()])
+    );
+
+    allRows.forEach(row => {
+        if (row.track && matchesFieldAndTrack(row)) {
+            // A track ID can be reused in another field.
+            trackSets.get(row.cellLine).add(
+                JSON.stringify([row.field, row.track])
+            );
         }
+    });
+
+    const data = cellLines.map(cellLine => ({
+        cellLine,
+        tracks: trackSets.get(cellLine).size
+    }));
+
+    const direction =
+        d3.select("#sortOrder").property("value") === "descending"
+            ? -1
+            : 1;
+
+    data.sort((a, b) =>
+        direction * (a.tracks - b.tracks) ||
+        a.cellLine.localeCompare(b.cellLine)
     );
 
-    var series = grouped.map(function(cellGroup) {
-        return {
-            cellLine: cellGroup[0],
-            values: cellGroup[1].map(function(frameGroup) {
-                return {
-                    frame: Number(frameGroup[0]),
-                    averageDisplacement: frameGroup[1]
-                };
-            }).sort(function(a, b) {
-                return a.frame - b.frame;
-            })
-        };
-    });
+    const maxTracks = d3.max(data, d => d.tracks) || 0;
 
-    if (series.length === 0) {
-        d3.select("#displacement-status")
-            .text("No valid displacement data was found.");
-        return;
-    }
+    const tickCount = Math.min(
+        6,
+        Math.max(1, maxTracks)
+    );
 
-    var allPoints = series.flatMap(function(group) {
-        return group.values;
-    });
+    barX.domain([0, Math.max(1, maxTracks)]).nice();
+    barY.domain(data.map(d => d.cellLine));
 
-    var xScale = d3.scaleLinear()
-        .domain(d3.extent(allPoints, function(d) {
-            return d.frame;
-        }))
-        .range([0, displacementWidth]);
+    barGrid
+        .call(
+            d3.axisBottom(barX)
+                .ticks(tickCount)
+                .tickSize(-barInnerHeight)
+                .tickFormat("")
+        )
+        .call(g => g.select(".domain").remove())
+        .call(g =>
+            g.selectAll("line").attr("stroke", "#e2e5e8")
+        );
 
-    var yScale = d3.scaleLinear()
-        .domain([0, d3.max(allPoints, function(d) {
-            return d.averageDisplacement;
-        }) || 1])
-        .nice()
-        .range([displacementHeight, 0]);
+    barXAxis.call(
+        d3.axisBottom(barX)
+            .ticks(tickCount)
+            .tickFormat(d3.format(",d"))
+            .tickSizeOuter(0)
+    );
 
-    displacementBounds.append("g")
-        .attr("transform", `translate(0, ${displacementHeight})`)
-        .call(d3.axisBottom(xScale).ticks(6));
+    barYAxis.call(
+        d3.axisLeft(barY).tickSizeOuter(0)
+    );
 
-    displacementBounds.append("g")
-        .call(d3.axisLeft(yScale).ticks(6));
+    const bars = barMarks
+        .selectAll("g.bar-group")
+        .data(data, d => d.cellLine)
+        .join(enter => {
+            const group = enter
+                .append("g")
+                .attr("class", "bar-group");
 
-    displacementBounds.append("text")
-        .attr("x", displacementWidth / 2)
-        .attr("y", displacementHeight + 42)
-        .attr("text-anchor", "middle")
-        .attr("font-size", 13)
-        .text("Frame");
+            group.append("rect")
+                .attr("class", "bar");
 
-    displacementBounds.append("text")
-        .attr("transform", "rotate(-90)")
-        .attr("x", -displacementHeight / 2)
-        .attr("y", -60)
-        .attr("text-anchor", "middle")
-        .attr("font-size", 13)
-        .text("Average Displacement");
+            group.append("rect")
+                .attr("class", "bar-hit-area");
 
-    var line = d3.line()
-        .x(function(d) {
-            return xScale(d.frame);
+            return group;
         })
-        .y(function(d) {
-            return yScale(d.averageDisplacement);
-        });
+        .attr("opacity", d =>
+            !cellSelected || d.cellLine === cellSelected ? 1 : 0.2
+        )
+        .style("cursor", "pointer")
+        .attr("tabindex", 0)
+        .attr("role", "button")
+        .attr("aria-pressed", d =>
+            String(d.cellLine === cellSelected)
+        )
+        .attr("aria-label", d =>
+            `${d.cellLine}: ${d3.format(",d")(d.tracks)} tracks`
+        )
+        .on("mouseover focus", function(event, d) {
+            d3.select(this)
+                .attr("stroke", "black")
+                .attr("stroke-width", 2);
 
-    var lines = displacementBounds.selectAll(".displacement-line")
-        .data(series)
-        .enter()
-        .append("path")
-        .attr("class", "displacement-line")
-        .attr("fill", "none")
-        .attr("stroke", function(d) {
-            return cellColors[d.cellLine] || "#888";
+            d3.select("#status").text(
+                `${d.cellLine}: ${d3.format(",d")(d.tracks)} tracks`
+            );
         })
-        .attr("stroke-width", 2)
-        .attr("d", function(d) {
-            return line(d.values);
+        .on("mouseout blur", function() {
+            d3.select(this).attr("stroke", "none");
+
+            d3.select("#status").text(
+                "Selected: " + (cellSelected || "All cell lines")
+            );
+        })
+        .on("click", (event, d) => {
+            chooseCellLine(d.cellLine);
+        })
+        .on("keydown", (event, d) => {
+            if (event.key === "Enter" || event.key === " ") {
+                event.preventDefault();
+                chooseCellLine(d.cellLine);
+            }
         });
 
-    // Use the selection already maintained by your first graph.
-    function updateDisplacementSelection(selectedCellLine) {
-        lines.attr("display", function(d) {
-            return selectedCellLine === null ||
-                d.cellLine === selectedCellLine
-                ? null
-                : "none";
-        });
-    }
+    bars.select("rect.bar")
+        .attr("x", 0)
+        .attr("y", d => barY(d.cellLine))
+        .attr("width", d => barX(d.tracks))
+        .attr("height", barY.bandwidth())
+        .attr("fill", d => cellColors[d.cellLine] || "#888");
 
-    // Apply any selection made while the CSV files were loading.
-    updateDisplacementSelection(cellSelected);
+    // Keep zero-count cell lines clickable.
+    bars.select("rect.bar-hit-area")
+        .attr("x", 0)
+        .attr("y", d => barY(d.cellLine))
+        .attr("width", d => Math.max(10, barX(d.tracks)))
+        .attr("height", barY.bandwidth())
+        .attr("fill", "transparent");
 
-    document.addEventListener("cellLineChanged", function(event) {
-        updateDisplacementSelection(event.detail);
-    });
+    barLabels.selectAll("text.value-label")
+        .data(data, d => d.cellLine)
+        .join("text")
+        .attr("class", "value-label")
+        .attr("x", d => barX(d.tracks) + 8)
+        .attr("y", d =>
+            barY(d.cellLine) + barY.bandwidth() / 2
+        )
+        .attr("dominant-baseline", "middle")
+        .attr("font-size", 12)
+        .attr("pointer-events", "none")
+        .attr("opacity", d =>
+            !cellSelected || d.cellLine === cellSelected ? 1 : 0.35
+        )
+        .text(d => d3.format(",d")(d.tracks));
 
-    
+    d3.select("#status").text(
+        "Selected: " + (cellSelected || "All cell lines")
+    );
+}
 
-}).catch(function(error) {
-    d3.select("#displacement-status")
-        .text("Could not load one or more displacement CSV files. Check the file paths.");
-    console.error(error);
-});
 
-var futureDimensions = {
-    width: 760,
-    height: 340,
-    margin: {
-        top: 30,
-        right: 40,
-        bottom: 55,
-        left: 90
-    }
+/* ---------------------------------------
+   Shared dimensions for lower charts
+--------------------------------------- */
+
+const chartWidth = 760;
+const chartHeight = 340;
+
+const chartMargin = {
+    top: 30,
+    right: 40,
+    bottom: 55,
+    left: 90
 };
 
-var futureWidth = futureDimensions.width -
-    futureDimensions.margin.left -
-    futureDimensions.margin.right;
+const innerWidth =
+    chartWidth - chartMargin.left - chartMargin.right;
 
-var futureHeight = futureDimensions.height -
-    futureDimensions.margin.top -
-    futureDimensions.margin.bottom;
-
-var futureSvg = d3.select("#future-chart")
-    .attr("viewBox",
-        `0 0 ${futureDimensions.width} ${futureDimensions.height}`);
-
-var futureBounds = futureSvg.append("g")
-    .attr("transform",
-        `translate(${futureDimensions.margin.left}, ${futureDimensions.margin.top})`);
+const innerHeight =
+    chartHeight - chartMargin.top - chartMargin.bottom;
 
 
-Promise.all(csvFiles.map(function(file) {
-    return d3.csv(file.cellLine + "/" + file.filename).then(function(rows) {
-        return rows.map(function(row) {
-            return {
-                frame: row.frame_t,
-                future: row.HAS_FUTURE,
-                cellLine: file.cellLine,
-            };
+/* ---------------------------------------
+   Chart 2: Future counts by frame
+--------------------------------------- */
+
+const futureBounds = d3.select("#future-chart")
+    .attr("viewBox", `0 0 ${chartWidth} ${chartHeight}`)
+    .append("g")
+    .attr(
+        "transform",
+        `translate(${chartMargin.left}, ${chartMargin.top})`
+    );
+
+const futureX = d3.scaleBand()
+    .range([0, innerWidth])
+    .padding(0.2);
+
+const futureY = d3.scaleLinear()
+    .range([innerHeight, 0]);
+
+const futureXAxis = futureBounds.append("g")
+    .attr("transform", `translate(0, ${innerHeight})`)
+    .attr("font-size", 11);
+
+const futureYAxis = futureBounds.append("g");
+
+futureBounds.append("text")
+    .attr("x", innerWidth / 2)
+    .attr("y", innerHeight + 42)
+    .attr("text-anchor", "middle")
+    .attr("font-size", 13)
+    .text("Frame Number");
+
+const futureLayers = futureBounds.append("g");
+
+const futureTotal = futureBounds.append("text")
+    .attr("x", 0)
+    .attr("y", -10)
+    .attr("font-size", 14)
+    .attr("font-weight", "bold");
+
+let currentFutureData = [];
+
+const brush = d3.brushX()
+    .extent([[0, 0], [innerWidth, innerHeight]])
+    .on("end", event => {
+        if (!event.selection) {
+            futureTotal.text(
+                "Drag across bars to calculate total"
+            );
+            return;
+        }
+
+        const [x0, x1] = event.selection;
+
+        const total = d3.sum(currentFutureData, d => {
+            const x = futureX(d.frame);
+
+            const overlaps =
+                x + futureX.bandwidth() >= x0 && x <= x1;
+
+            return overlaps ? d.total : 0;
         });
-    });
-})).then(function(fileData) {
 
-    var rows = fileData.flat().filter(function(row) {
-        return row.frame != null &&
-            row.frame.trim() !== "" &&
-            Number.isFinite(Number(row.frame)) &&
-            row.future != null &&
-            row.future.trim().toLowerCase() === "true";
+        futureTotal.text(
+            "Selected Future Count: " + d3.format(",d")(total)
+        );
     });
 
-    var data = d3.rollups(
-        rows,
-        function(group) {
-            return group.length;
-        },
-        function(row) {
-            return row.frame;
-        },
-        function(row) {
-            return row.cellLine;
-        }
-    ).map(function(frameGroup) {
-        return {
-            frame: frameGroup[0],
-            values: frameGroup[1].map(function(cellGroup) {
-                return {
-                    cellLine: cellGroup[0],
-                    futureCount: cellGroup[1]
-                };
-            })
-        };
-    }).sort(function(a, b) {
-        return a.frame - b.frame;
-    });
+const brushGroup = futureBounds.append("g")
+    .attr("class", "brush")
+    .call(brush);
 
-    console.log("Future counts per frame:", data);
+function renderFuture(rows) {
+    const grouped = d3.rollup(
+        rows.filter(row =>
+            row.frame !== null && row.hasFuture
+        ),
+        group => group.length,
+        row => row.frame,
+        row => row.cellLine
+    );
 
-    var activeCellLine = null;
+    currentFutureData = Array.from(
+        grouped,
+        ([frame, counts]) => ({
+            frame,
+            counts,
+            total: d3.sum(counts.values())
+        })
+    ).sort((a, b) => a.frame - b.frame);
 
-    if (data.length === 0) {
-        d3.select("#future-status")
-            .text("No TRUE values were found.");
-        return;
-    }
+    // Set the new scale domains.
+    futureX.domain(
+        currentFutureData.map(d => d.frame)
+    );
 
-    var cellLines = Object.keys(cellColors);
+    const maxFuture =
+        d3.max(currentFutureData, d => d.total) || 0;
 
-    var stack = d3.stack()
-                .keys(cellLines)
-                .value(function(d, key) {
-                    var cell = d.values.find(function(f) {
-                        return f.cellLine === key;
-                    });
-                    return cell ? cell.futureCount : 0;
-                });
+    futureY
+        .domain([0, Math.max(1, maxFuture)])
+        .nice();
 
-    var stackedData = stack(data);
-  
-    var xScale = d3.scaleBand()
-        .domain(data.map(function(d) {
-            return d.frame;
-        }))
-        .range([0, futureWidth])
-        .padding(0.2);
+    const step = Math.max(
+        1,
+        Math.ceil(currentFutureData.length / 15)
+    );
 
-    var yScale = d3.scaleLinear()
-        .domain([0, 1])
-        .range([futureHeight, 0]);
+    // Clear the old brush selection. Disable brushing briefly
+    // while the bars are moving to their new positions.
+    brushGroup.call(brush.move, null);
+    brushGroup.style("pointer-events", "none");
 
-    var bars = futureBounds.selectAll(".future-layer")
-                .data(stackedData)
-                .enter()
-                .append("g")
-                .attr("class", "future-layer")
-                .attr("fill", function(d) { return cellColors[d.key]; })
+    const animation = d3.transition("future")
+        .duration(600)
+        .ease(d3.easeCubicInOut);
 
-    bars.selectAll("rect")
-        .data(function(d) { return d; })
-        .enter()
+    // Animate the x-axis.
+    futureXAxis
+        .interrupt("future")
+        .transition(animation)
+        .call(
+            d3.axisBottom(futureX).tickValues(
+                futureX.domain().filter(
+                    (frame, index) => index % step === 0
+                )
+            )
+        )
+        .on("end", () => {
+            brushGroup.style("pointer-events", null);
+        });
+
+    // Animate the y-axis.
+    futureYAxis
+        .interrupt("future")
+        .transition(animation)
+        .call(
+            d3.axisLeft(futureY)
+                .ticks(Math.min(6, Math.max(1, maxFuture)))
+                .tickFormat(d3.format(",d"))
+        );
+
+    const stacked = d3.stack()
+        .keys(cellLines)
+        .value((d, key) => d.counts.get(key) || 0)(
+            currentFutureData
+        );
+
+    const layers = futureLayers
+        .selectAll("g.future-layer")
+        .data(stacked, d => d.key)
+        .join("g")
+        .attr("class", "future-layer")
+        .attr("fill", d => cellColors[d.key] || "#888");
+
+    // Stop any earlier bar animation before starting another.
+    layers.selectAll("rect")
+        .interrupt("future");
+
+    const bars = layers.selectAll("rect")
+        .data(d => d, d => d.data.frame);
+
+    // Animate bars that no longer have matching data out.
+    bars.exit()
+        .transition(animation)
+        .attr("y", futureY(0))
+        .attr("height", 0)
+        .attr("opacity", 0)
+        .remove();
+
+    // Start new bars at zero height.
+    const newBars = bars.enter()
         .append("rect")
-        .attr("class", "future-bar")
-        .attr("x", function(d) { return xScale(d.data.frame); })
-        .attr("width", xScale.bandwidth())
-        .attr("y", function(d) { return yScale(d[1]); })
-        .attr("height", function(d) { return yScale(d[0]) - yScale(d[1]); });
+        .attr("x", d => futureX(d.data.frame))
+        .attr("width", futureX.bandwidth())
+        .attr("y", futureY(0))
+        .attr("height", 0)
+        .attr("opacity", 0);
 
-    var futureTotalText = futureBounds.append("text")
-                                        .attr("x", 0)
-                                        .attr("y", -10)
-                                        .attr("font-size", 14)
-                                        .attr("font-weight", "bold")
-                                        .text("Drag across bars to calculate total");
+    // Animate both new and existing bars.
+    newBars.merge(bars)
+        .transition(animation)
+        .attr("x", d => futureX(d.data.frame))
+        .attr("width", futureX.bandwidth())
+        .attr("y", d => futureY(d[1]))
+        .attr("height", d =>
+            futureY(d[0]) - futureY(d[1])
+        )
+        .attr("opacity", 1);
 
-    var brush = d3.brushX()
-                .extent([[0, 0], [futureWidth, futureHeight]])
-                .on("end", function(event) {
-
-                    if (!event.selection) {
-                        futureTotalText.text("Drag across bars to calculate total");
-                        return;
-                    }
-
-                    var x0 = event.selection[0];
-                    var x1 = event.selection[1];
-
-                    var selectedFrames = data.filter(function(d) {
-                        var x = xScale(d.frame);
-
-                        if (x === undefined) { return false; }
-
-                        return x + xScale.bandwidth() >= x0 && x <= x1;
-                    });
-
-                    var total = selectedFrames.reduce(function(sum, d) {
-                        
-                        if(activeCellLine === null) {
-                            return sum + d.values.reduce(function(cellSum, cell) {
-                                return cellSum + cell.futureCount;
-                            }, 0);
-                        } else {
-
-                            var cell = d.values.find(function(f) {
-                                return f.cellLine === activeCellLine;
-                            });
-
-                            return sum + (cell ? cell.futureCount : 0);
-                        }
-                    }, 0);
-
-                    futureTotalText.text("Selected Future Count: " + total);
-                });
-
-    var brushGroup = futureBounds.append("g")
-                                .attr("class", "brush")
-                                .call(brush);
+    d3.select("#future-status").text(
+        currentFutureData.length
+            ? ""
+            : "No rows with HAS_FUTURE = True match the current filters."
+    );
+}
 
 
+/* ---------------------------------------
+   Chart 3: Average displacement by frame
+--------------------------------------- */
 
-    function updateFuture(selectedCellLine) {
-        var display;
+const displacementBounds = d3.select("#displacement-chart")
+    .attr("viewBox", `0 0 ${chartWidth} ${chartHeight}`)
+    .append("g")
+    .attr(
+        "transform",
+        `translate(${chartMargin.left}, ${chartMargin.top})`
+    );
 
-        activeCellLine = selectedCellLine;
+const displacementX = d3.scaleLinear()
+    .range([0, innerWidth]);
 
-        if(selectedCellLine === null) {
-            display = stackedData;
+const displacementY = d3.scaleLinear()
+    .range([innerHeight, 0]);
 
-            xScale.domain(data.map(function(d) { return d.frame; }));
-            yScale.domain([0, d3.max(stackedData, function(d) {
-                return d3.max(d, function(s) {
-                    return s[1];
-                });
-            }) || 1
-            ]).nice();
-        } else {
-            var selectedData = data.map(function(f) {
-                var cell = f.values.find(function(s) {
-                    return s.cellLine === selectedCellLine;
-                });
+const displacementXAxis = displacementBounds.append("g")
+    .attr("transform", `translate(0, ${innerHeight})`);
 
-                return {
-                    frame: f.frame,
-                    futureCount: cell ? cell.futureCount : 0
+const displacementYAxis = displacementBounds.append("g");
 
-                };
-            }).filter(function(d) {
-                return d.futureCount > 0;
-            });
+displacementBounds.append("text")
+    .attr("x", innerWidth / 2)
+    .attr("y", innerHeight + 42)
+    .attr("text-anchor", "middle")
+    .attr("font-size", 13)
+    .text("Frame");
 
-            display = selectedData;
+displacementBounds.append("text")
+    .attr("transform", "rotate(-90)")
+    .attr("x", -innerHeight / 2)
+    .attr("y", -60)
+    .attr("text-anchor", "middle")
+    .attr("font-size", 13)
+    .text("Average Displacement");
 
+const displacementMarks = displacementBounds.append("g");
 
-            xScale.domain(selectedData.map(function(d) { return d.frame; }));
-            yScale.domain([0, d3.max(selectedData, function(d) { return d.futureCount; }) || 1]).nice();
-        }
+function renderDisplacement(rows) {
+    const grouped = d3.rollups(
+        rows.filter(row =>
+            row.frame !== null &&
+            row.displacement !== null
+        ),
+        group => d3.mean(
+            group,
+            row => row.displacement
+        ),
+        row => row.cellLine,
+        row => row.frame
+    );
 
+    const series = grouped.map(([cellLine, frames]) => ({
+        cellLine,
 
-        futureXAxis.transition()   
-                    .duration(300)
-                    .call(d3.axisBottom(xScale)
-                    .tickValues(
-                        xScale.domain().filter(function(d, i) {
-                                                return i % Math.ceil(xScale.domain().length / 15) === 0;
-                                            })
-                    ));
+        values: frames
+            .map(([frame, displacement]) => ({
+                frame,
+                displacement
+            }))
+            .sort((a, b) => a.frame - b.frame)
+    }));
 
-        futureYAxis.transition()   
-                    .duration(300)
-                    .call(d3.axisLeft(yScale).ticks(6));
+    const points = series.flatMap(d => d.values);
 
+    let xDomain = points.length
+        ? d3.extent(points, d => d.frame)
+        : [0, 1];
 
-        if(selectedCellLine === null) {
-            bars.selectAll("rect")
-                .transition()
-                .duration(300)
-                .attr("x", function(d) { return xScale(d.data.frame); })
-                .attr("y", function(d) { return yScale(d[1]); })
-                .attr("height", function(d) { return yScale(d[0]) - yScale(d[1]); });
-
-                bars.attr("display", null);
-        } else {
-            
-            bars.attr("display", function(d) { return d.key === selectedCellLine ? null : "none"; });
-
-            bars.selectAll("rect")
-                .transition()
-                .duration(300)
-                .attr("x", function(d) { return xScale(d.data.frame); })
-                .attr("y", function(d) {
-                    var count = d.data.values.find(function(v) { return v.cellLine === selectedCellLine; });
-
-                    var value = count ? count.futureCount : 0;
-
-                    return yScale(value);
-                    })
-                    .attr("height", function(d) {
-                        var count = d.data.values.find(function(v) { return v.cellLine === selectedCellLine; });
-
-                        var value = count ? count.futureCount : 0;
-
-                        return futureHeight - yScale(value);
-                    });
-        }
-
-        brushGroup.call(brush.move, null);
-
+    if (xDomain[0] === xDomain[1]) {
+        xDomain = [
+            xDomain[0] - 0.5,
+            xDomain[1] + 0.5
+        ];
     }
 
+    displacementX.domain(xDomain);
 
-    var futureXAxis = futureBounds.append("g")
-                                    .attr("transform", `translate(0, ${futureHeight})`)
-                                    .call(d3.axisBottom(xScale)
-                                        .tickValues(
-                                            xScale.domain().filter(function(d, i) {
-                                                return i % Math.ceil(data.length / 15) === 0;
-                                            })
-                                        )
-                                    )
-                                    .attr("font-size", 11);
-    
-    futureBounds.append("text")
-                .attr("x", futureWidth / 2)
-                .attr("y", futureHeight + 42)
-                .attr("text-anchor", "middle")
-                .attr("font-size", 13)
-                .text("Frame Number");                                
+    displacementY
+        .domain([
+            0,
+            d3.max(points, d => d.displacement) || 1
+        ])
+        .nice();
 
-    var futureYAxis = futureBounds.append("g")
-                                .call(d3.axisLeft(yScale).ticks(6));
+    displacementXAxis.call(
+        d3.axisBottom(displacementX).ticks(6)
+    );
 
-    document.addEventListener("cellLineChanged", function(event) { updateFuture(event.detail); });
+    displacementYAxis.call(
+        d3.axisLeft(displacementY).ticks(6)
+    );
 
-    updateFuture(null);
+    const line = d3.line()
+        .x(d => displacementX(d.frame))
+        .y(d => displacementY(d.displacement));
 
-}).catch(function(error) {
-    d3.select("#future-status")
-        .text("Could not load CSV files.");
-    console.error(error);
+    displacementMarks.selectAll("path.displacement-line")
+        .data(series, d => d.cellLine)
+        .join("path")
+        .attr("class", "displacement-line")
+        .attr("fill", "none")
+        .attr("stroke", d =>
+            cellColors[d.cellLine] || "#888"
+        )
+        .attr("stroke-width", 2)
+        .attr("d", d => line(d.values));
+
+    // A series with one point needs a visible marker.
+    displacementMarks.selectAll("circle.single-point")
+        .data(
+            series.filter(d => d.values.length === 1),
+            d => d.cellLine
+        )
+        .join("circle")
+        .attr("class", "single-point")
+        .attr("r", 3.5)
+        .attr("fill", d =>
+            cellColors[d.cellLine] || "#888"
+        )
+        .attr("cx", d =>
+            displacementX(d.values[0].frame)
+        )
+        .attr("cy", d =>
+            displacementY(d.values[0].displacement)
+        );
+
+    d3.select("#displacement-status").text(
+        points.length
+            ? ""
+            : "No displacement data matches the current filters."
+    );
+}
+
+
+/* ---------------------------------------
+   Render all three charts
+--------------------------------------- */
+
+function render() {
+    if (!dataReady) return;
+
+    updateFilters();
+
+    const visibleRows = allRows.filter(row =>
+        (
+            cellSelected === null ||
+            row.cellLine === cellSelected
+        ) &&
+        matchesFieldAndTrack(row)
+    );
+
+    renderBars();
+    renderFuture(visibleRows);
+    renderDisplacement(visibleRows);
+
+    d3.select("#filter-status").text(
+        "Showing " +
+        d3.format(",d")(visibleRows.length) +
+        " data rows."
+    );
+}
+
+
+/* ---------------------------------------
+   Control events
+--------------------------------------- */
+
+fieldSelect.on("change", function() {
+    fieldSelected = this.value;
+
+    // Track IDs can repeat in different fields.
+    trackSelected = "";
+
+    render();
 });
+
+trackSelect.on("change", function() {
+    trackSelected = this.value;
+    render();
+});
+
+d3.select("#reset-filters").on("click", () => {
+    fieldSelected = "";
+    trackSelected = "";
+    render();
+});
+
+d3.select("#sortOrder").on("change", renderBars);
+
+// The original Reset button clears the cell-line selection.
+d3.select("#reset").on("click", () => {
+    cellSelected = null;
+    trackSelected = "";
+    render();
+});
+
+
+/* ---------------------------------------
+   Load data and display the dashboard
+--------------------------------------- */
+
+Promise.all(csvFiles.map(loadFile))
+    .then(files => {
+        allRows = files.flat();
+        dataReady = true;
+
+        fieldSelect.property("disabled", false);
+        trackSelect.property("disabled", false);
+
+        d3.select("#reset-filters")
+            .property("disabled", false);
+
+        render();
+    })
+    .catch(error => {
+        d3.select("#filter-status").text(error.message);
+
+        d3.select("#status")
+            .text("The charts could not be loaded.");
+
+        d3.select("#future-status")
+            .text("The charts could not be loaded.");
+
+        d3.select("#displacement-status")
+            .text("The charts could not be loaded.");
+
+        console.error(error);
+    });

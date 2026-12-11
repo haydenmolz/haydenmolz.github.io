@@ -27,20 +27,33 @@
   <p id="status" role="status"></p>
 </div> 
 
-      <div class="chart-container" id="chart4">
-        <!-- New chart goes here (right of the bar chart) -->
-         <div class="chart-header">
-           <h1>New Chart</h1>
-         </div>
-         <svg
-            id="chart4-svg"
-            viewBox="0 0 380 340"
-            preserveAspectRatio="xMinYMid meet"
-            role="img"
-            aria-label="">
-         </svg>
-         <p id="chart4-status" role="status"></p>
+    <div class="chart-container" id="chart4">
+      <div class="chart-header">
+        <h1>Filters</h1>
       </div>
+
+      <div class="filter-controls">
+        <label for="field-filter">FLD number</label>
+        <select id="field-filter" disabled>
+          <option value="">All fields</option>
+        </select>
+
+        <label for="track-filter">Track ID</label>
+        <select id="track-filter" disabled>
+          <option value="">All tracks</option>
+        </select>
+
+        <button id="reset-filters" type="button" disabled>
+          Reset field and track
+        </button>
+
+        <p class="filter-hint">
+          For a specific track, select its cell line and FLD first.
+        </p>
+
+        <p id="filter-status" role="status">Loading data...</p>
+      </div>
+    </div>
       
       <div class="chart-container" id="chart2">
         <!-- Second chart goes here -->

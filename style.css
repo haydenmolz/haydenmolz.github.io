@@ -72,3 +72,26 @@ body {
     margin-left: 0;
     margin-right: 0;
 }
+#chart4 .filter-controls {
+    display: grid;
+    gap: 8px;
+    margin-top: 12px;
+}
+
+#chart4 .filter-controls select {
+    width: 100%;
+    min-width: 0;
+}
+
+#chart4 .filter-controls button {
+    justify-self: start;
+}
+
+#chart4 .filter-controls p {
+    margin: 4px 0;
+}
+
+#chart4 .filter-hint {
+    color: #555;
+    font-size: 13px;
+}
